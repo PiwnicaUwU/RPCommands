@@ -8,7 +8,7 @@ public static class DictionaryExtensions
     {
         if (!dictionary.TryGetValue(key, out TValue value))
         {
-            return default(TValue);
+            return default;
         }
         return value;
     }
@@ -50,7 +50,7 @@ public static class DictionaryExtensions
         {
             return dictionary.Remove(key);
         }
-        value = default(TValue);
+        value = default;
         return false;
     }
 
