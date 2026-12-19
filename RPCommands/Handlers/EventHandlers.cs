@@ -3,12 +3,12 @@ using LabApi.Features.Wrappers;
 using LabApiExtensions.Managers;
 using PlayerRoles;
 using RemoteAdmin;
+using RPCommands.API;
+using RPCommands.Commands;
 using RPCommands.Enum;
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using UnityEngine;
 
 namespace RPCommands.Handlers;
 
@@ -17,16 +17,22 @@ internal class EventHandlers
     public void LoadEvents()
     {
         LabApi.Events.Handlers.PlayerEvents.Death += OnPlayerDeath;
+        LabApi.Events.Handlers.PlayerEvents.ChangedRole += OnPlayerChangedRole;
+        LabApi.Events.Handlers.PlayerEvents.Dying += OnPlayerDying;
         LabApi.Events.Handlers.PlayerEvents.Joined += OnPlayerVerified;
+        LabApi.Events.Handlers.PlayerEvents.Left += OnPlayerLeft;
     }
 
     public void UnloadEvents()
     {
         LabApi.Events.Handlers.PlayerEvents.Death -= OnPlayerDeath;
+        LabApi.Events.Handlers.PlayerEvents.ChangedRole -= OnPlayerChangedRole;
+        LabApi.Events.Handlers.PlayerEvents.Dying -= OnPlayerDying;
         LabApi.Events.Handlers.PlayerEvents.Joined -= OnPlayerVerified;
+        LabApi.Events.Handlers.PlayerEvents.Left -= OnPlayerLeft;
     }
 
-    public void RegisterCommands()
+    internal void RegisterCommands()
     {
         Logger.Info("Starting RPCommands internal command registration...");
 
@@ -71,7 +77,7 @@ internal class EventHandlers
         }
     }
 
-    public void UnregisterCommands()
+    internal void UnregisterCommands()
     {
         Logger.Info("Unregistering RPCommands internal commands...");
         var clientHandler = QueryProcessor.DotCommandHandler;
@@ -98,27 +104,43 @@ internal class EventHandlers
             }
         }
 
-        API.CommandRegistry.UnregisterAllExternalCommands();
+        CommandRegistry.UnregisterAllExternalCommands();
     }
 
-    public void OnPlayerDeath(PlayerDeathEventArgs e)
+    private void OnPlayerDying(PlayerDyingEventArgs e)
     {
-        if (e.Player == null || !e.Player.IsDestroyed)
-        {
+        if (e.Player == null)
             return;
-        }
-        else
+
+        if (CuffCommand.SavedInventories.TryGetValue(e.Player, out var savedItems))
         {
-            if (e.Player.CustomInfo != null)
+            foreach (var item in savedItems)
             {
-                e.Player.CustomInfo = null;
+                e.Player.AddItem(item.Type);
             }
         }
     }
 
-    public void OnPlayerVerified(PlayerJoinedEventArgs e)
+    private void OnPlayerChangedRole(PlayerChangedRoleEventArgs e)
     {
-        foreach (var entry in Commands.UnwearCommand.originalPlayerData)
+        if (e.Player == null)
+            return;
+
+        CustomInfoCommand.Clear(e.Player);
+    }
+
+    private void OnPlayerDeath(PlayerDeathEventArgs e)
+    {
+        if (e.Player == null)
+            return;
+
+        CustomInfoCommand.Clear(e.Player);
+        CuffCommand.SavedInventories.Remove(e.Player);
+    }
+
+    private void OnPlayerVerified(PlayerJoinedEventArgs e)
+    {
+        foreach (var entry in UnwearCommand.originalPlayerData)
         {
             Player disguisedPlayer = entry.Key;
             RoleTypeId disguiseRole = entry.Value.DisguiseRole;
@@ -126,38 +148,14 @@ internal class EventHandlers
         }
     }
 
-    public class RagdollInfo
+    private void OnPlayerLeft(PlayerLeftEventArgs e)
     {
-        public Vector3 Position { get; set; }
-        public RoleTypeId RoleType { get; set; }
-        public Player Owner { get; set; }
-        public string OwnerNickname { get; set; }
-        public float CreationTime { get; set; }
-    }
+        if (e.Player is null)
+            return;
 
-    public class RagdollTracker
-    {
-        private static readonly Dictionary<uint, RagdollInfo> ragdollInfos = [];
-
-        public static void OnSpawningRagdoll(PlayerSpawnedRagdollEventArgs ev)
-        {
-            var info = new RagdollInfo
-            {
-                Position = ev.Ragdoll.Position,
-                RoleType = ev.Player.Role,
-                Owner = ev.Player,
-                OwnerNickname = ev.Player.Nickname,
-                CreationTime = Time.time
-            };
-
-            uint key = (uint)(ev.Ragdoll.Position.GetHashCode());
-            ragdollInfos[key] = info;
-        }
-
-        public static RagdollInfo GetRagdollInfo(Vector3 position)
-        {
-            uint key = (uint)(position.GetHashCode());
-            return ragdollInfos.ContainsKey(key) ? ragdollInfos[key] : null;
-        }
+        CommandCooldown.ClearAllCooldowns(e.Player);
+        Request.ClearMessages(e.Player);
+        CustomInfoCommand.CustomInfoCache.Remove(e.Player);
+        CuffCommand.SavedInventories.Remove(e.Player);
     }
 }
