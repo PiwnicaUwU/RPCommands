@@ -8,7 +8,7 @@ using System.Linq;
 
 namespace RPCommands;
 
-public class Main : Plugin<Config>
+internal class Main : Plugin<Config>
 {
     public override void Enable()
     {
@@ -29,6 +29,11 @@ public class Main : Plugin<Config>
         _eventHandlers = null;
         creditTag = null;
 
+        foreach (var p in CustomInfoCommand.CustomInfoCache.Keys.ToList())
+            p.CustomInfo = string.Empty;
+
+        CustomInfoCommand.CustomInfoCache.Clear();
+
         foreach (var zone in ZoneCommand.ActiveZones.ToList())
         {
             zone.DestroyZone();
@@ -40,7 +45,7 @@ public class Main : Plugin<Config>
     public override string Description => "RPCommands is a plugin for SCP: Secret Laboratory that adds narrative text commands, allowing players to enhance their roleplay experience. Perfect for creating a more engaging RP experience on your server.";
     public override Version RequiredApiVersion => new(LabApiProperties.CompiledVersion);
     public override string ConfigFileName => "RPCommands";
-    public override Version Version => new(3, 0, 0);
+    public override Version Version => new(4, 0, 0);
     public override LoadPriority Priority => LoadPriority.High;
     private EventHandlers _eventHandlers;
     private CreditTag creditTag;
