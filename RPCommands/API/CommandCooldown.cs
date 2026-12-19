@@ -16,10 +16,13 @@ public static class CommandCooldown
     /// <param name="duration">The duration of the cooldown in seconds.</param>
     public static void SetCooldown(this Player player, BaseRPCommand command, float duration)
     {
-        if (!_cooldowns.ContainsKey(player))
-            _cooldowns[player] = [];
+        if (!_cooldowns.TryGetValue(player, out var playerCooldowns))
+        {
+            playerCooldowns = [];
+            _cooldowns[player] = playerCooldowns;
+        }
 
-        _cooldowns[player][command.Command] = Time.realtimeSinceStartup + duration;
+        playerCooldowns[command.Command] = Time.realtimeSinceStartup + duration;
     }
 
     /// <summary>
@@ -30,10 +33,9 @@ public static class CommandCooldown
     /// <returns>True if cooldown is active, false otherwise.</returns>
     public static bool HasCooldown(this Player player, BaseRPCommand command)
     {
-        if (!_cooldowns.TryGetValue(player, out var commands))
-            return false;
-
-        return commands.TryGetValue(command.Command, out var endTime) && endTime > Time.realtimeSinceStartup;
+        return _cooldowns.TryGetValue(player, out var commands)
+            && commands.TryGetValue(command.Command, out var endTime)
+            && endTime > Time.realtimeSinceStartup;
     }
 
     /// <summary>
@@ -44,10 +46,7 @@ public static class CommandCooldown
     /// <returns>The remaining cooldown time in seconds. If no cooldown, returns 0.</returns>
     public static float GetRemainingCooldown(this Player player, BaseRPCommand command)
     {
-        if (!_cooldowns.TryGetValue(player, out var commands))
-            return 0f;
-
-        if (!commands.TryGetValue(command.Command, out var endTime))
+        if (!_cooldowns.TryGetValue(player, out var commands) || !commands.TryGetValue(command.Command, out var endTime))
             return 0f;
 
         float remaining = endTime - Time.realtimeSinceStartup;
@@ -69,17 +68,10 @@ public static class CommandCooldown
     /// Clears all cooldowns for a player.
     /// </summary>
     /// <param name="player">The player whose cooldowns should be cleared.</param>
-    public static void ClearAllCooldowns(this Player player)
-    {
-        _cooldowns.Remove(player);
-    }
+    public static void ClearAllCooldowns(this Player player) => _cooldowns.Remove(player);
 
     /// <summary>
     /// Clears all cooldowns for all players.
     /// </summary>
-    public static void ClearAllCooldowns()
-    {
-        _cooldowns.Clear();
-    }
+    public static void ClearAllCooldowns() => _cooldowns.Clear();
 }
-

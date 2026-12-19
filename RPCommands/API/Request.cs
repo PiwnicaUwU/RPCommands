@@ -15,10 +15,13 @@ public static class Request
     /// <param name="message">The message content.</param>
     public static void SetLastMessage(this Player player, BaseRPCommand command, string message)
     {
-        if (!_lastMessages.ContainsKey(player))
-            _lastMessages[player] = [];
+        if (!_lastMessages.TryGetValue(player, out var playerMessages))
+        {
+            playerMessages = [];
+            _lastMessages[player] = playerMessages;
+        }
 
-        _lastMessages[player][command.Command] = message;
+        playerMessages[command.Command] = message;
     }
 
     /// <summary>
@@ -27,7 +30,7 @@ public static class Request
     /// <param name="player">The player to get the message from.</param>
     /// <param name="command">The command to check.</param>
     /// <returns>The last message if available, otherwise null.</returns>
-    public static string GetLastMessage(this Player player, BaseRPCommand command)
+    public static string? GetLastMessage(this Player player, BaseRPCommand command)
     {
         return _lastMessages.TryGetValue(player, out var messages) && messages.TryGetValue(command.Command, out var msg)
             ? msg
@@ -50,16 +53,10 @@ public static class Request
     /// Clears all messages associated with a specific player.
     /// </summary>
     /// <param name="player">The player whose messages should be cleared.</param>
-    public static void ClearMessages(Player player)
-    {
-        _lastMessages.Remove(player);
-    }
+    public static void ClearMessages(Player player) => _lastMessages.Remove(player);
 
     /// <summary>
     /// Clears all stored messages.
     /// </summary>
-    public static void ClearAllMessages()
-    {
-        _lastMessages.Clear();
-    }
+    public static void ClearAllMessages() => _lastMessages.Clear();
 }

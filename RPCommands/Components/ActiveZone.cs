@@ -2,10 +2,10 @@
 
 public class ActiveZone
 {
-    public Vector3 Position { get; set; }
-    public float Radius { get; set; }
-    public float Duration { get; set; }
-    public string CreatorName { get; set; }
-    public string Message { get; set; }
-    public AdminToys.TextToy ZoneToy { get; set; }
+    public required Vector3 Position { get; init; }
+    public required float Radius { get; init; }
+    public required float Duration { get; init; }
+    public required string CreatorName { get; init; }
+    public required string Message { get; init; }
+    public AdminToys.TextToy? ZoneToy { get; set; }
 }

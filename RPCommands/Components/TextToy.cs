@@ -10,7 +10,7 @@ namespace RPCommands.Components;
 public class TextToy : MonoBehaviour
 {
     private Player _owner;
-    private AdminToys.TextToy _toy;
+    private LabApi.Features.Wrappers.TextToy _toy;
     private Transform _transform;
     private float _heightOffset;
     private CoroutineHandle _updateCoroutine;
@@ -20,20 +20,20 @@ public class TextToy : MonoBehaviour
     private readonly Dictionary<Player, Quaternion> _lastRotations = [];
     private readonly Dictionary<Player, Vector3> _lastScales = [];
 
-    public void Initialize(Player owner, AdminToys.TextToy toy, float heightOffset)
+    public void Initialize(Player owner, LabApi.Features.Wrappers.TextToy toy, float heightOffset)
     {
         _owner = owner;
         _toy = toy;
-        _transform = toy.transform;
+        _transform = toy.Transform;
         _heightOffset = heightOffset;
         _isStatic = false;
 
         _updateCoroutine = Timing.RunCoroutine(UpdateToyCoroutine());
     }
-    public void InitializeStatic(AdminToys.TextToy toy, Vector3 position)
+    public void InitializeStatic(LabApi.Features.Wrappers.TextToy toy, Vector3 position)
     {
         _toy = toy;
-        _transform = toy.transform;
+        _transform = toy.Transform;
         _transform.position = position;
         _isStatic = true;
 
@@ -64,7 +64,7 @@ public class TextToy : MonoBehaviour
                 _transform.position = _owner.Position + (Vector3.up * _heightOffset);
             }
 
-            foreach (Player observer in Player.List)
+            foreach (Player observer in Player.ReadyList)
             {
                 if (observer == null || observer.IsDestroyed || (!_isStatic && observer == _owner))
                     continue;
@@ -75,7 +75,7 @@ public class TextToy : MonoBehaviour
                 {
                     if (!_lastScales.TryGetValue(observer, out Vector3 lastScale) || lastScale != Vector3.zero)
                     {
-                        observer.SendFakeSyncVar(_toy, 4, Vector3.zero);
+                        observer.SendFakeSyncVar(_toy.Base, 4, Vector3.zero);
                         _lastScales[observer] = Vector3.zero;
                     }
                     continue;
@@ -83,7 +83,7 @@ public class TextToy : MonoBehaviour
 
                 if (!_lastScales.TryGetValue(observer, out Vector3 currentScale) || currentScale != Vector3.one)
                 {
-                    observer.SendFakeSyncVar(_toy, 4, Vector3.one);
+                    observer.SendFakeSyncVar(_toy.Base, 4, Vector3.one);
                     _lastScales[observer] = Vector3.one;
                 }
 
@@ -96,7 +96,7 @@ public class TextToy : MonoBehaviour
 
                 if (!_lastRotations.TryGetValue(observer, out Quaternion lastRot) || Quaternion.Angle(lastRot, newRotation) > 3f)
                 {
-                    observer.SendFakeSyncVar(_toy, 2, newRotation);
+                    observer.SendFakeSyncVar(_toy.Base, 2, newRotation);
                     _lastRotations[observer] = newRotation;
                 }
             }
@@ -107,9 +107,9 @@ public class TextToy : MonoBehaviour
 
     public void DestroyToy()
     {
-        if (_toy != null && _toy.gameObject != null)
+        if (_toy != null && _toy.GameObject != null)
         {
-            NetworkServer.Destroy(_toy.gameObject);
+            NetworkServer.Destroy(_toy.GameObject);
         }
         Destroy(this);
     }
