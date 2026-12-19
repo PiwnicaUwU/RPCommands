@@ -36,6 +36,7 @@ More info here: [click me](https://github.com/PiwnicaUwU/RPCommands?tab=readme-o
 ✅ **.zone**
 ✅ **.cuff**
 ✅ **.uncuff**
+✅ **.suicide**
 
 
 ## ⚙️ Configuration
@@ -46,6 +47,8 @@ The `RPCommands.yml` file allows you to customize the plugin, such as the messag
 display_mode: Both
 # The height at which the TextToy should appear above the player's head.
 text_toy_height_offset: 1.10000002
+# TextToy rotation smoothness. Lower value = greater smoothness at the cost of higher server load.
+text_toy_tick_rate: 0.0670000017
 # The font size for the TextToy.
 text_toy_size: 3
 # Enables or disables the in-game credit tag for the plugin's author.
@@ -91,6 +94,8 @@ try:
   cooldown: 3
   format: '<color=green>「Try」</color><color=#FFFF00>{0}</color> : tried to {1} and {2} did it!'
   handler: Client
+# The percentage chance (0-100) for the 'try' command to result in a success.
+try_command_success_chance: 50
 desc:
   range: 15
   duration: 5
@@ -105,6 +110,8 @@ assist:
   handler: Client
 # Enable or disable sending notifications to a Discord webhook when the .assist command is used.
 enable_assist_webhook: false
+# If true, the SteamID will be hidden in the assist message for players with DNT enabled.
+hide_user_id_for_dnt: true
 # The Discord webhook URL to send notifications to.
 assist_webhook_url: https://discord.com/api/webhooks/your_webhook_url_here
 custom_info:
@@ -115,6 +122,11 @@ custom_info:
   handler: Client
 # Maximum length of custom info
 max_custom_info_length: 250
+# A list of strings that will be preserved in Custom Info. Include your own separators like \n or ' | ' at the end of the string if needed.
+preserved_custom_info_lines:
+- Test |
+- >
+  Test2
 unwear:
   range: 0
   duration: 5
@@ -148,7 +160,9 @@ punch:
 # Damage dealt by the .punch command.
 punch_damage: 5
 # Push force multiplier for the .punch command.
-punch_push_force: 50
+punch_push_force: 5
+# Higher value - more resource usage, but smoother
+iterations: 16
 clean:
   range: 0
   duration: 5
@@ -203,6 +217,15 @@ zone:
 zone_activation_mode: TextToy
 # The font size for the .Zone TextToy.
 zone_text_toy_size: 5
+zone_hint_tick_rate: 0.25
+# If true, SCPs are allowed to use the .suicide command.
+allow_scp_suicide: false
+suicide:
+  range: 0
+  duration: 0
+  cooldown: 0
+  format: ''
+  handler: Client
 # Enable or disable specific commands
 enabled_commands:
   me: true
@@ -223,6 +246,7 @@ enabled_commands:
   name: true
   zone: true
   unwear: true
+  suicide: true
 translation:
 # Message shown when .name command is used.
   name_response: Your name is {0} and your custom info is {1}
@@ -230,7 +254,21 @@ translation:
   zone_success: Zone successfully created. It will disappear in {0} seconds.
   # Message shown when you try to cuff player without holding a weapon.
   weapon_required_message: You must be holding a weapon to use this command!
+  # Message shown when player/scp is cuffed
+  already_cuffed: '{0} is already cuffed!'
+  # Message shown if you cannot cuff scp
+  cannot_cuff_scp: you cannot cuff this scp!
+  # Hint shown if you get cuffed
+  cuff_hint_target: you got cuffed by {0}
+  # Message shown when you cuff someone
+  cuff_success: you cuffed {0}
+  # Message shown when target is not cuffed
+  not_cuffed: '{0} is not cuffed'
   must_be_behind: You must be behind the target to do this!
+  # Message shown when target is uncuffed
+  decuff_hint_target: '{0} uncuffed you'
+  # Message shown when player uncuff target
+  decuff_success: you uncuffed {0}
   # Message shown when the round has not started.
   round_not_started: You cannot use this command because the round has not started yet.
   # Usage message for commands.
@@ -257,8 +295,20 @@ translation:
   radio_required: You must have a radio in your inventory to use this command.
   # Message shown when a assist request is sent.
   help_request_sent: Your assist request has been sent to the staff.
-  # The format of the message sent to the webhook for the .assist command. {0} = Player Nickname, {1} = Player UserId, {2} = Message
-  assist_webhook_message_format: "\U0001F6A8 **Assist Request** \U0001F6A8\\n\\n**Player:** {0} ({1})\\n**Message:**\\n```\\n{2}\\n```"
+  # The format of the message sent to the webhook for the .assist command. {0} = Player Nickname, {1} = Player UserId, {2} = Player ID, {3} = Message
+  assist_webhook_message_format: >-
+    🚨 **Assist Request** 🚨
+
+
+    **Player:** {0} ({1}) [ID: {2}]
+
+    **Message:**
+
+    ```
+
+    {3}
+
+    ```
   # Message shown when the player tries to use the .wear command with no ragdolls in range.
   no_dead_body_found: No dead body found.
   # Message shown when the player fails to put on the clothes for an unspecified reason.
@@ -303,6 +353,10 @@ translation:
   unwore_failure: Discguise cannot be worn off.
   # Hint message shown in result of command usage sucess.
   disguise_removed: Disguise was sucessfully worn off.
+  # Message shown when a player successfully uses the suicide command.
+  suicide_success: You have taken your own life.
+  # Message shown on player's body after using suicide command
+  death_reason: Suicide
   # Dictionary of command names used in the system.
   command_names:
     me: me
@@ -323,6 +377,7 @@ translation:
     name: name
     zone: zone
     unwear: unwear
+    suicide: suicide
   # Dictionary of command descriptions.
   commands:
     me: Narrative command 'Me'.
@@ -343,6 +398,7 @@ translation:
     name: shows your name and custom info.
     zone: Creates a zone.
     unwear: allows player to wear off disguise
+    suicide: kill your character
   # Dictionary of results for try command.
   try_result:
     success: successfully
