@@ -2,6 +2,7 @@
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 
 namespace RPCommands.Services;
 
@@ -9,7 +10,7 @@ public static class WebhookService
 {
     private static readonly HttpClient HttpClient = new();
 
-    public static async void SendWebhookAsync(string url, string message)
+    public static async Task SendWebhookAsync(string url, string message)
     {
         if (string.IsNullOrEmpty(url) || url.Contains("your_webhook_url"))
         {
@@ -20,12 +21,14 @@ public static class WebhookService
         try
         {
             string jsonPayload = JsonSerializer.Serialize(new { content = message });
-            var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-            HttpResponseMessage response = await HttpClient.PostAsync(url, content);
+
+            using var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+            using var response = await HttpClient.PostAsync(url, content).ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)
             {
-                Logger.Error($"Failed to send webhook. Status: {response.StatusCode}, Response: {await response.Content.ReadAsStringAsync()}");
+                string errorResponse = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                Logger.Error($"Failed to send webhook. Status: {response.StatusCode}, Response: {errorResponse}");
             }
         }
         catch (Exception ex)
