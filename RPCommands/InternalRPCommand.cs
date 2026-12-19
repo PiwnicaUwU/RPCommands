@@ -11,13 +11,13 @@ internal abstract class InternalRPCommand : BaseRPCommand
 {
     public abstract string OriginalCommand { get; }
 
-    public virtual CommandHandlerType HandlerType => Main.Instance.Config.GetSettings(OriginalCommand).Handler;
-    public override string Command => Main.Instance.Config.Translation.CommandNames.TryGetValue(OriginalCommand, out string translatedName) ? translatedName : OriginalCommand;
+    public virtual CommandHandlerType HandlerType => Main.Instance.Config.GetSettings(this).Handler;
+    public override string Command => Main.Instance.Config.GetSettings(this).CommandName is string name && !string.IsNullOrWhiteSpace(name) ? name : OriginalCommand;
     public override bool IsCommandEnabled => Main.Instance.Config.IsCommandEnabled(OriginalCommand);
     public override bool AllowScp => Main.Instance.Config.AllowScpToUseCommands;
-    public override float CommandCooldown => Main.Instance.Config.GetCooldown(OriginalCommand);
-    public override float CommandRange => Main.Instance.Config.GetRange(OriginalCommand);
-    public override float CommandDuration => Main.Instance.Config.GetDuration(OriginalCommand);
+    public override float CommandCooldown => Main.Instance.Config.GetCooldown(this);
+    public override float CommandRange => Main.Instance.Config.GetRange(this);
+    public override float CommandDuration => Main.Instance.Config.GetDuration(this);
     public override RPCommandsMode DisplayMode => Main.Instance.Config.DisplayMode;
 
     public override string MsgOnlyPlayers => Main.Instance.Config.Translation.OnlyPlayers;
@@ -30,6 +30,6 @@ internal abstract class InternalRPCommand : BaseRPCommand
 
     protected override string FormatMessage(Player player, string message)
     {
-        return Main.Instance.Config.FormatMessage(OriginalCommand, player.Nickname, message);
+        return Main.Instance.Config.FormatMessage(this, player.Nickname, message);
     }
 }
