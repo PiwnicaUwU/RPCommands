@@ -10,10 +10,11 @@ namespace RPCommands.Commands;
 internal sealed class CuffCommand : InternalRPCommand
 {
     public override string OriginalCommand => "cuff";
-    public override string Description => Main.Instance.Config.Translation.Commands["cuff"];
+    public override string Description => Main.Instance.Config.Commands.Cuff.CommandDescription;
     public override bool AllowNoArguments => true;
 
-    public static readonly Dictionary<int, List<Item>> SavedInventories = [];
+    internal static readonly Dictionary<Player, List<Item>> SavedInventories = [];
+
     protected override bool ExecuteAction(Player player, string message, out string response)
     {
         if (player.Role.GetTeam() == Team.SCPs && !Main.Instance.Config.AllowScpToUseCommands)
@@ -22,71 +23,66 @@ internal sealed class CuffCommand : InternalRPCommand
             return false;
         }
 
-        if (player.CurrentItem == null || !Main.Instance.Config.CuffingItems.Contains(player.CurrentItem.Type))
+        if (player.CurrentItem == null || !Main.Instance.Config.Commands.Cuff.CuffingItems.Contains(player.CurrentItem.Type))
         {
-            response = Main.Instance.Config.Translation.WeaponRequiredMessage;
+            response = Main.Instance.Config.Commands.Cuff.WeaponRequiredMessage;
             return false;
         }
 
-        Player target = player.GetRaycastPlayer(5f);
+        var target = player.GetRaycastPlayer(5f);
 
-        if (target != null && target != player)
+        if (target == null || target == player)
         {
-
-            if (Main.Instance.Config.OnlyCuffFromBehind)
-            {
-                Vector3 targetToPlayer = (player.Position - target.Position).normalized;
-                float dot = Vector3.Dot(target.GameObject.transform.forward, targetToPlayer);
-
-                if (dot > 0.0f)
-                {
-                    response = Main.Instance.Config.Translation.MustBeBehind;
-                    return false;
-                }
-            }
-
-            if (target.DisarmedBy != null)
-            {
-                response = string.Format(Main.Instance.Config.Translation.AlreadyCuffed, target.Nickname);
-                return false;
-            }
-
-            if (target.Role.GetTeam() == Team.SCPs && !Main.Instance.Config.CanCuffAllScps && !Main.Instance.Config.CuffableScps.Contains(target.Role))
-            {
-                response = Main.Instance.Config.Translation.CannotCuffScp;
-                return false;
-            }
-
-            switch (Main.Instance.Config.CuffBehavior)
-            {
-                case CuffMode.SaveAndRestore:
-                    if (target.Items.Any())
-                    {
-                        SavedInventories[target.PlayerId] = [.. target.Items];
-                        target.ClearItems();
-                    }
-                    break;
-
-                case CuffMode.DropOnGround:
-                    target.DropAllItems();
-                    break;
-            }
-
-            if (target.Role.GetTeam() == player.Role.GetTeam()) // Game doesn't allow handcuffing same side players, so we force it
-            {
-                target.IsDisarmed = true;
-            }
-            else
-            {
-                target.DisarmedBy = player;
-            }
-
-            target.SendHint(string.Format(Main.Instance.Config.Translation.CuffHintTarget, player.Nickname), 5f);
-            response = string.Format(Main.Instance.Config.Translation.CuffSuccess, target.Nickname);
-            return true;
+            response = Main.Instance.Config.Translation.NoTargetInRange;
+            return false;
         }
 
-        response = Main.Instance.Config.Translation.NoTargetInRange;
-        return false;
+        if (Main.Instance.Config.Commands.Cuff.OnlyCuffFromBehind)
+        {
+            var targetToPlayer = (player.Position - target.Position).normalized;
+            if (Vector3.Dot(target.GameObject.transform.forward, targetToPlayer) > 0.0f)
+            {
+                response = Main.Instance.Config.Commands.Cuff.MustBeBehind;
+                return false;
+            }
+        }
+
+        if (target.DisarmedBy != null)
+        {
+            response = string.Format(Main.Instance.Config.Commands.Cuff.AlreadyCuffed, target.Nickname);
+            return false;
+        }
+
+        if (target.Role.GetTeam() == Team.SCPs && !Main.Instance.Config.Commands.Cuff.CanCuffAllScps && !Main.Instance.Config.Commands.Cuff.CuffableScps.Contains(target.Role))
+        {
+            response = Main.Instance.Config.Commands.Cuff.CannotCuffScp;
+            return false;
+        }
+
+        if (Main.Instance.Config.Commands.Cuff.Behavior == CuffMode.SaveAndRestore)
+        {
+            if (target.Items.Any())
+            {
+                SavedInventories[target] = [.. target.Items];
+                target.ClearItems();
+            }
+        }
+        else if (Main.Instance.Config.Commands.Cuff.Behavior == CuffMode.DropOnGround)
+        {
+            target.DropAllItems();
+        }
+
+        if (target.Role.GetTeam() == player.Role.GetTeam()) // Game doesn't allow handcuffing same side players, so we force it
+        {
+            target.IsDisarmed = true;
+        }
+        else
+        {
+            target.DisarmedBy = player;
+        }
+
+        target.SendHint(string.Format(Main.Instance.Config.Commands.Cuff.CuffHintTarget, player.Nickname), 5f);
+        response = string.Format(Main.Instance.Config.Commands.Cuff.CuffSuccess, target.Nickname);
+        return true;
     }
 }

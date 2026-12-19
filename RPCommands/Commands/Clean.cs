@@ -1,13 +1,13 @@
 ﻿using LabApi.Features.Wrappers;
 using PlayerRoles;
-using System.Linq;
+using RPCommands.Extensions;
 
 namespace RPCommands.Commands;
 
-internal sealed class Clean : InternalRPCommand
+internal sealed class CleanCommand : InternalRPCommand
 {
     public override string OriginalCommand => "clean";
-    public override string Description => Main.Instance.Config.Translation.Commands["clean"];
+    public override string Description => Main.Instance.Config.Commands.Clean.CommandDescription;
     public override bool AllowNoArguments => true;
 
     protected override bool ExecuteAction(Player player, string message, out string response)
@@ -18,23 +18,16 @@ internal sealed class Clean : InternalRPCommand
             return false;
         }
 
-        Ragdoll nearbyRagdoll = FindNearestRagdoll(player, 5f);
-        if (nearbyRagdoll == null)
+        var targetRagdoll = player.GetRaycastRagdoll(5f);
+
+        if (targetRagdoll == null)
         {
-            response = Main.Instance.Config.Translation.NoRagdollNearby;
+            response = Main.Instance.Config.Commands.Clean.NoRagdollNearby;
             return false;
         }
 
-        nearbyRagdoll.Destroy();
-        response = Main.Instance.Config.Translation.CleanSuccess;
+        targetRagdoll.Destroy();
+        response = Main.Instance.Config.Commands.Clean.CleanSuccess;
         return true;
-    }
-
-    private Ragdoll FindNearestRagdoll(Player player, float range)
-    {
-        return Ragdoll.List
-            .Where(ragdoll => Vector3.Distance(player.Position, ragdoll.Position) < range)
-            .OrderBy(ragdoll => Vector3.Distance(player.Position, ragdoll.Position))
-            .FirstOrDefault();
     }
 }

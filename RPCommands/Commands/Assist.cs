@@ -1,41 +1,44 @@
 ﻿using LabApi.Features.Wrappers;
 using RPCommands.Extensions;
 using RPCommands.Services;
-using System.Linq;
 
 namespace RPCommands.Commands;
 
 internal sealed class AssistCommand : InternalRPCommand
 {
     public override string OriginalCommand => "assist";
-    public override string Description => Main.Instance.Config.Translation.Commands["assist"];
+    public override string Description => Main.Instance.Config.Commands.Assist.CommandDescription;
     public override bool RequireAlive => false;
     public override bool RequireRoundStarted => false;
+
     protected override bool ExecuteAction(Player player, string message, out string response)
     {
-        string displayUserId = (Main.Instance.Config.HideUserIdForDnt && player.DoNotTrack)
+        string displayUserId = (Main.Instance.Config.Commands.Assist.HideUserIdForDnt && player.DoNotTrack)
             ? "DNT"
             : player.UserId;
 
-        if (Main.Instance.Config.EnableAssistWebhook)
+        if (Main.Instance.Config.Commands.Assist.EnableWebhook)
         {
             string webhookContent = string.Format(
-                Main.Instance.Config.Translation.AssistWebhookMessageFormat,
+                Main.Instance.Config.Commands.Assist.AssistWebhookMessageFormat,
                 player.Nickname,
                 displayUserId,
                 player.PlayerId,
                 message
             );
 
-            WebhookService.SendWebhookAsync(Main.Instance.Config.AssistWebhookUrl, webhookContent);
+            _ = WebhookService.SendWebhookAsync(Main.Instance.Config.Commands.Assist.WebhookUrl, webhookContent);
         }
 
-        foreach (var players in Player.ReadyList.Where(p => p.RemoteAdminAccess))
+        foreach (var p in Player.ReadyList)
         {
-            players.SendStaffMessage(FormatMessage(player, message), EncryptedChannelManager.EncryptedChannel.AdminChat);
+            if (p.ReferenceHub.serverRoles.AdminChatPerms)
+            {
+                p.SendStaffMessage(FormatMessage(player, message), EncryptedChannelManager.EncryptedChannel.AdminChat);
+            }
         }
 
-        response = Main.Instance.Config.Translation.HelpRequestSent;
+        response = Main.Instance.Config.Commands.Assist.HelpRequestSent;
         return true;
     }
 }

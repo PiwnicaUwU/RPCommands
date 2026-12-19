@@ -6,7 +6,7 @@ namespace RPCommands.Commands;
 internal sealed class MeCommand : InternalRPCommand
 {
     public override string OriginalCommand => "me";
-    public override string Description => Main.Instance.Config.Translation.Commands["me"];
+    public override string Description => Main.Instance.Config.Commands.Me.CommandDescription;
     protected override bool ExecuteAction(Player player, string message, out string response)
     {
         string formattedMessage = FormatMessage(player, message);

@@ -6,7 +6,7 @@ namespace RPCommands.Commands;
 internal sealed class TryCommand : InternalRPCommand
 {
     public override string OriginalCommand => "try";
-    public override string Description => Main.Instance.Config.Translation.Commands["try"];
+    public override string Description => Main.Instance.Config.Commands.Try.CommandDescription;
 
     protected override bool ExecuteAction(Player player, string message, out string response)
     {
@@ -18,11 +18,11 @@ internal sealed class TryCommand : InternalRPCommand
     }
     protected override string FormatMessage(Player player, string message)
     {
-        bool isSuccess = UnityEngine.Random.Range(1, 101) <= Main.Instance.Config.TryCommandSuccessChance;
-        string resultKey = isSuccess ? "success" : "fail";
+        var config = Main.Instance.Config.Commands.Try;
 
-        string result = Main.Instance.Config.Translation.TryResult[resultKey];
+        bool isSuccess = UnityEngine.Random.Range(1, 101) <= config.SuccessChance;
+        string result = isSuccess ? config.TrySuccess : config.TryFail;
 
-        return Main.Instance.Config.FormatMessage("try", player.Nickname, message, result);
+        return Main.Instance.Config.FormatMessage(this, player.Nickname, message, result);
     }
 }

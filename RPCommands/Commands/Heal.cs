@@ -7,7 +7,7 @@ namespace RPCommands.Commands;
 internal sealed class HealCommand : InternalRPCommand
 {
     public override string OriginalCommand => "heal";
-    public override string Description => Main.Instance.Config.Translation.Commands["heal"];
+    public override string Description => Main.Instance.Config.Commands.Heal.CommandDescription;
     public override bool AllowNoArguments => true;
 
     protected override bool ExecuteAction(Player player, string message, out string response)
@@ -18,11 +18,6 @@ internal sealed class HealCommand : InternalRPCommand
             return false;
         }
 
-        if (player.CurrentItem == null)
-        {
-            response = Main.Instance.Config.Translation.HealItemRequired;
-            return false;
-        }
         Player target = player.GetRaycastPlayer(5f);
 
         if (target == null || target == player)
@@ -32,33 +27,45 @@ internal sealed class HealCommand : InternalRPCommand
         }
 
         ItemType itemType = player.CurrentItem.Type;
+        if (itemType != ItemType.Medkit && itemType != ItemType.Adrenaline && itemType != ItemType.Painkillers)
+        {
+            response = Main.Instance.Config.Commands.Heal.HealItemRequired;
+            return false;
+        }
+
+        Item newItem = target.AddItem(itemType);
+        if (newItem == null)
+        {
+            response = Main.Instance.Config.Commands.Heal.InventoryFull;
+            return false;
+        }
+
+        player.RemoveItem(player.CurrentItem);
+
+        target.CurrentItem = newItem;
+
+        if (newItem is UsableItem usable)
+        {
+            usable.Use();
+        }
+
         switch (itemType)
         {
             case ItemType.Medkit:
-                UsableItem medkit = player.CurrentItem as UsableItem;
-                medkit.Use();
-                player.RemoveItem(player.CurrentItem);
-                target.SendHint(string.Format(Main.Instance.Config.Translation.HealHintTarget, player.Nickname), 5f);
-                response = string.Format(Main.Instance.Config.Translation.HealSuccess, target.Nickname);
-                return true;
+                target.SendHint(string.Format(Main.Instance.Config.Commands.Heal.HealHintTarget, player.Nickname), 5f);
+                break;
 
             case ItemType.Adrenaline:
-                UsableItem adrenaline = player.CurrentItem as UsableItem;
-                adrenaline.Use();
-                target.SendHint(Main.Instance.Config.Translation.AdrenalineHeal, 5f);
-                response = string.Format(Main.Instance.Config.Translation.HealSuccess, target.Nickname);
-                return true;
+                target.SendHint(Main.Instance.Config.Commands.Heal.AdrenalineHeal, 5f);
+                break;
 
             case ItemType.Painkillers:
-                UsableItem painkillers = player.CurrentItem as UsableItem;
-                painkillers.Use();
-                target.SendHint(Main.Instance.Config.Translation.PainkillersHeal, 5f);
-                response = string.Format(Main.Instance.Config.Translation.HealSuccess, target.Nickname);
-                return true;
-
-            default:
-                response = Main.Instance.Config.Translation.HealItemRequired;
-                return false;
+                target.SendHint(Main.Instance.Config.Commands.Heal.PainkillersHeal, 5f);
+                break;
         }
+
+        response = string.Format(Main.Instance.Config.Commands.Heal.HealSuccess, target.Nickname);
+        return true;
+
     }
 }

@@ -5,13 +5,13 @@ namespace RPCommands.Commands;
 internal sealed class NameCommand : InternalRPCommand
 {
     public override string OriginalCommand => "name";
-    public override string Description => Main.Instance.Config.Translation.Commands["name"];
+    public override string Description => Main.Instance.Config.Commands.Name.CommandDescription;
     public override bool AllowNoArguments => true;
 
     protected override bool ExecuteAction(Player player, string message, out string response)
     {
         string customInfo = player.CustomInfo ?? "None";
-        response = string.Format(Main.Instance.Config.Translation.NameResponse, player.DisplayName, customInfo);
+        response = string.Format(Main.Instance.Config.Commands.Name.NameResponse, player.DisplayName, customInfo);
         return true;
     }
 }

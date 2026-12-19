@@ -2,24 +2,27 @@
 using LabApi.Features.Wrappers;
 using LabApiExtensions.Managers;
 using MEC;
+using PlayerRoles;
+using RPCommands.Extensions;
+using System;
 
 namespace RPCommands.Commands;
 
 internal sealed class WearCommand : InternalRPCommand
 {
     public override string OriginalCommand => "wear";
-    public override string Description => Main.Instance.Config.Translation.Commands["wear"];
+    public override string Description => Main.Instance.Config.Commands.Wear.CommandDescription;
     public override bool AllowNoArguments => true;
 
     protected override bool ExecuteAction(Player player, string message, out string response)
     {
         if (player.IsSCP)
         {
-            response = Main.Instance.Config.Translation.ScpCantwear;
+            response = Main.Instance.Config.Commands.Wear.ScpCantwear;
             return false;
         }
 
-        Ragdoll nearestRagdoll = FindNearestRagdoll(player, out string failReason);
+        var nearestRagdoll = FindNearestRagdoll(player, out string failReason);
         if (nearestRagdoll == null)
         {
             response = failReason;
@@ -28,46 +31,29 @@ internal sealed class WearCommand : InternalRPCommand
 
         if (WearDeadPlayer(player, nearestRagdoll))
         {
-            response = Main.Instance.Config.Translation.Wore;
+            response = Main.Instance.Config.Commands.Wear.Wore;
             return true;
         }
 
-        response = Main.Instance.Config.Translation.WoreFailure;
+        response = Main.Instance.Config.Commands.Wear.WoreFailure;
         return false;
     }
 
-    private Ragdoll FindNearestRagdoll(Player player, out string reason)
+    private Ragdoll? FindNearestRagdoll(Player player, out string reason)
     {
-        reason = Main.Instance.Config.Translation.NoDeadBodyFound;
-        Ragdoll foundRagdoll = null;
-        float closestDistance = float.MaxValue;
+        reason = Main.Instance.Config.Commands.Wear.NoDeadBodyFound;
 
-        foreach (var ragdoll in Ragdoll.List)
+        var targetRagdoll = player.GetRaycastRagdoll(3f);
+        if (targetRagdoll == null)
+            return null;
+
+        if (targetRagdoll.Role.IsScp())
         {
-            float distance = Vector3.Distance(player.Position, ragdoll.Position);
-
-            if (distance < 3f && (distance < 1.5f || IsPlayerLookingAt(player, ragdoll.Position)))
-            {
-                if (ragdoll.Role.IsScp())
-                {
-                    reason = Main.Instance.Config.Translation.ScpClothesNotAllowed;
-                    continue;
-                }
-
-                if (distance < closestDistance)
-                {
-                    closestDistance = distance;
-                    foundRagdoll = ragdoll;
-                }
-            }
+            reason = Main.Instance.Config.Commands.Wear.ScpClothesNotAllowed;
+            return null;
         }
-        return foundRagdoll;
-    }
 
-    private bool IsPlayerLookingAt(Player player, Vector3 targetPosition)
-    {
-        Vector3 directionToTarget = (targetPosition - player.Camera.position).normalized;
-        return Vector3.Angle(player.Camera.forward, directionToTarget) <= 45f;
+        return targetRagdoll;
     }
 
     private bool WearDeadPlayer(Player player, Ragdoll ragdollToWear)
@@ -81,35 +67,34 @@ internal sealed class WearCommand : InternalRPCommand
             var originalRole = player.Role;
             var originalNickname = player.Nickname;
             var disguiseRole = ragdollData.RoleType;
+            var wearMode = Main.Instance.Config.Commands.Wear.Mode;
 
             UnwearCommand.SaveOriginalPlayerData(player, originalRole, originalNickname, disguiseRole);
 
             string newNickname = string.Format(
-                Main.Instance.Config.WearNicknameFormat,
+                Main.Instance.Config.Commands.Wear.NicknameFormat,
                 ragdollData.OwnerHub.nicknameSync.MyNick,
                 originalNickname
-                );
+            );
 
-            switch (Main.Instance.Config.WearMode)
+            if (wearMode == Enum.WearMode.RoleChange)
             {
-                case Enum.WearMode.RoleChange:
-                    player.SetRole(ragdollData.RoleType);
-                    Timing.CallDelayed(0.2f, () =>
-                    {
-                        player.Position = originalPosition;
-                        player.DisplayName = newNickname;
-                    });
-                    break;
-
-                case Enum.WearMode.ModelChange:
-                    player.AddFakeRole(ragdollData.RoleType);
+                player.SetRole(ragdollData.RoleType, flags: RoleSpawnFlags.None);
+                Timing.CallDelayed(0.05f, () =>
+                {
+                    player.Position = originalPosition;
                     player.DisplayName = newNickname;
-                    break;
+                });
+            }
+            else if (wearMode == Enum.WearMode.ModelChange)
+            {
+                player.AddFakeRole(ragdollData.RoleType);
+                player.DisplayName = newNickname;
             }
 
             ragdollToWear.Destroy();
 
-            float disguiseDuration = Main.Instance.Config.WearDuration;
+            float disguiseDuration = Main.Instance.Config.Commands.Wear.WearDuration;
             if (disguiseDuration >= 0f)
             {
                 Timing.CallDelayed(disguiseDuration, () =>
@@ -122,33 +107,28 @@ internal sealed class WearCommand : InternalRPCommand
 
                     var revertPosition = player.Position;
 
-                    switch (Main.Instance.Config.WearMode)
+                    if (wearMode == Enum.WearMode.RoleChange && player.Role == ragdollData.RoleType)
                     {
-                        case Enum.WearMode.RoleChange:
-                            if (player.Role == ragdollData.RoleType)
-                            {
-                                player.SetRole(originalRole);
-                                Timing.CallDelayed(0.2f, () =>
-                                {
-                                    player.Position = revertPosition;
-                                    player.DisplayName = originalNickname;
-                                });
-                            }
-                            break;
-
-                        case Enum.WearMode.ModelChange:
-                            player.AddFakeRole(originalRole);
+                        player.SetRole(originalRole);
+                        Timing.CallDelayed(0.2f, () =>
+                        {
+                            player.Position = revertPosition;
                             player.DisplayName = originalNickname;
-                            break;
+                        });
+                    }
+                    else if (wearMode == Enum.WearMode.ModelChange)
+                    {
+                        player.AddFakeRole(originalRole);
+                        player.DisplayName = originalNickname;
                     }
 
                     UnwearCommand.ClearPlayerData(player);
-                    player.SendBroadcast(Main.Instance.Config.Translation.DisguiseWornOff, 7);
+                    player.SendBroadcast(Main.Instance.Config.Commands.Wear.DisguiseWornOff, 7);
                 });
             }
             return true;
         }
-        catch (System.Exception)
+        catch (Exception)
         {
             UnwearCommand.ClearPlayerData(player);
             return false;

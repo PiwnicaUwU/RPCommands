@@ -6,7 +6,7 @@ namespace RPCommands.Commands;
 internal sealed class DescCommand : InternalRPCommand
 {
     public override string OriginalCommand => "desc";
-    public override string Description => Main.Instance.Config.Translation.Commands["desc"];
+    public override string Description => Main.Instance.Config.Commands.Desc.CommandDescription;
     protected override bool ExecuteAction(Player player, string message, out string response)
     {
         string formattedMessage = FormatMessage(player, message);

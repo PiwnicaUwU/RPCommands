@@ -1,4 +1,5 @@
 ﻿using LabApi.Features.Wrappers;
+using System.Collections.Generic;
 using System.Text;
 
 namespace RPCommands.Commands;
@@ -6,15 +7,15 @@ namespace RPCommands.Commands;
 internal sealed class CustomInfoCommand : InternalRPCommand
 {
     public override string OriginalCommand => "custom-info";
-    public override string Description => Main.Instance.Config.Translation.Commands["custom-info"];
-
+    public override string Description => Main.Instance.Config.Commands.CustomInfo.CommandDescription;
+    internal static Dictionary<Player, string> CustomInfoCache { get; } = [];
     protected override bool ExecuteAction(Player player, string message, out string response)
     {
         StringBuilder sb = new();
 
         if (!string.IsNullOrEmpty(player.CustomInfo))
         {
-            foreach (string preserved in Main.Instance.Config.PreservedCustomInfoLines)
+            foreach (string preserved in Main.Instance.Config.Commands.CustomInfo.PreservedLines)
             {
                 if (player.CustomInfo.Contains(preserved))
                 {
@@ -26,11 +27,11 @@ internal sealed class CustomInfoCommand : InternalRPCommand
         sb.Append(message);
 
         string msg = sb.ToString();
-        int maxLength = Main.Instance.Config.MaxCustomInfoLength;
+        int maxLength = Main.Instance.Config.Commands.CustomInfo.MaxLength;
 
         if (msg.Length > maxLength)
         {
-            response = Main.Instance.Config.Translation.CustomInfoTooLong;
+            response = Main.Instance.Config.Commands.CustomInfo.CustomInfoTooLong;
             return false;
         }
 
@@ -40,8 +41,15 @@ internal sealed class CustomInfoCommand : InternalRPCommand
             return false;
         }
 
+        CustomInfoCache[player] = msg;
         player.CustomInfo = msg;
-        response = Main.Instance.Config.Translation.CustomInfoSet;
+        response = Main.Instance.Config.Commands.CustomInfo.CustomInfoSet;
         return true;
+    }
+
+    internal static void Clear(Player player)
+    {
+        if (CustomInfoCache.Remove(player))
+            player.CustomInfo = string.Empty;
     }
 }
