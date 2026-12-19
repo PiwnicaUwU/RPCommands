@@ -20,7 +20,7 @@ public static class MirrorExtensions
 
         Type networkType = networkBehaviour.GetType();
 
-        NetworkWriterPooled writer = NetworkWriterPool.Get();
+        using var writer = NetworkWriterPool.Get();
         Compression.CompressVarUInt(writer, 1);
 
         int headerPosition = writer.Position;
@@ -30,25 +30,25 @@ public static class MirrorExtensions
         writer.WriteULong(0);
         writer.WriteULong(dirtyBit);
 
-        bool IsWritten = false;
+        bool isWritten = false;
 
-        foreach (KeyValuePair<Type, ulong> kv in SubWriteClassToMinULong)
+        foreach (var (type, minULong) in SubWriteClassToMinULong)
         {
-            if (networkType.IsSubclassOf(kv.Key))
+            if (networkType.IsSubclassOf(type))
             {
-                if (kv.Value >= dirtyBit)
+                if (minULong >= dirtyBit)
                     writer.Write(syncVar);
 
                 writer.WriteULong(dirtyBit);
 
-                if (kv.Value <= dirtyBit)
+                if (minULong <= dirtyBit)
                     writer.Write(syncVar);
 
-                IsWritten = true;
+                isWritten = true;
             }
         }
 
-        if (!IsWritten)
+        if (!isWritten)
             writer.Write(syncVar);
 
         int endPosition = writer.Position;
