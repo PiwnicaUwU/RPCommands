@@ -23,6 +23,7 @@ public abstract class BaseRPCommand : ICommand
     public virtual bool RequireAlive => true;
     public virtual bool RequireRoundStarted => true;
     public virtual bool AllowNoArguments => false;
+    public virtual bool CheckForBannedWords => true;
 
     public virtual float CommandCooldown => 0f;
     public virtual float CommandRange => 10f;
@@ -93,13 +94,13 @@ public abstract class BaseRPCommand : ICommand
 
         if (!sendingArgs.IsAllowed)
         {
-            response = "Command cancelled by an external plugin.";
+            response = Main.Instance.Config.Translation.CommandExecutionIsCanceled;
             return false;
         }
 
-        if (CheckForBannedWords(sendingArgs.Message))
+        if (CheckForBannedWords && CheckWords(sendingArgs.Message))
         {
-            response = "Banned word detected in your message.";
+            response = Main.Instance.Config.Translation.BannedWordDetected;
             return false;
         }
 
@@ -124,7 +125,7 @@ public abstract class BaseRPCommand : ICommand
         return $"[{player.Nickname}] {message}";
     }
 
-    private bool CheckForBannedWords(string message)
+    private bool CheckWords(string message)
     {
         if (Main.Instance == null || Main.Instance.Config == null) return false;
 
